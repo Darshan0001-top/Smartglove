@@ -8,7 +8,7 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['alert', 'emergency', 'info', 'system', 'assignment', 'prescription', 'appointment'],
+    enum: ['alert', 'emergency', 'info', 'system', 'assignment', 'prescription', 'appointment', 'medicine_reminder', 'medicine_taken', 'medicine_missed'],
     default: 'alert',
   },
   title: {

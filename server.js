@@ -23,10 +23,12 @@ const appointmentRoutes  = require('./routes/appointmentRoutes');
 const adminRoutes        = require('./routes/adminRoutes');
 const aiRoutes           = require('./routes/aiRoutes');
 const prescriptionAnalyzerRoutes = require('./routes/prescriptionAnalyzerRoutes');
+const medicineRoutes = require('./routes/medicineRoutes');
 
 // ── Services ──
 const { processAndBroadcastAlert } = require('./services/notificationService');
 const { verifyEmailTransporter } = require('./services/emailService');
+const { checkMissedDoses, autoCompleteMedicines } = require('./services/medicineService');
 
 // ── Connect MongoDB ──
 connectDB().catch(err => console.error('DB init:', err.message));
@@ -87,6 +89,7 @@ app.use('/api/appointments',  appointmentRoutes);
 app.use('/api/admin',         adminRoutes);
 app.use('/api/ai',            aiRoutes);
 app.use('/api/prescription-analyzer', prescriptionAnalyzerRoutes);
+app.use('/api/medicines', medicineRoutes);
 
 // ── Legacy /gesture route (backward compat with Android app) ──
 app.post('/gesture', async (req, res) => {
@@ -253,6 +256,20 @@ if (io) {
       console.log(`[Socket] Disconnected: ${socket.id}`);
     });
   });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// MEDICINE — Missed-Dose Checker (every 5 min)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+if (!process.env.VERCEL) {
+  setInterval(async () => {
+    try {
+      await checkMissedDoses(io);
+      await autoCompleteMedicines();
+    } catch (e) {
+      console.error('[MedicineChecker] Error:', e.message);
+    }
+  }, 5 * 60 * 1000); // Every 5 minutes
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

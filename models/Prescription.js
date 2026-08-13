@@ -30,6 +30,27 @@ const prescriptionSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  source: {
+    type: String,
+    enum: ['manual', 'ai_extracted'],
+    default: 'manual',
+  },
+  prescriptionImage: {
+    type: String,
+    default: '',
+  },
+  aiExtractedData: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null,
+  },
+  doctorConfirmed: {
+    type: Boolean,
+    default: false,
+  },
+  confirmedAt: {
+    type: Date,
+    default: null,
+  },
 }, {
   timestamps: true,
 });
