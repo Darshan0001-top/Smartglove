@@ -14,7 +14,7 @@ const seedDefaultData = async () => {
   if (users.length === 0) {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('Password123!', salt);
-    const adminPasswordHash = await bcrypt.hash('172869', salt);
+    const adminPasswordHash = await bcrypt.hash('577201', salt);
 
     const defaultUsers = [
       {

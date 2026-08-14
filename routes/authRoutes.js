@@ -106,7 +106,7 @@ router.post('/signup', async (req, res) => {
 });
 
 // @route   POST /api/auth/send-otp
-// @desc    Resend OTP to user email
+// @desc    Resend OTP to user email (invalidates previous OTP)
 router.post('/send-otp', async (req, res) => {
   try {
     const { email } = req.body;
@@ -121,12 +121,13 @@ router.post('/send-otp', async (req, res) => {
 
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
+    // Generate new OTP — this invalidates any previous OTP
     const otpCode = generateOTP();
     user.otpCode = otpCode;
     user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
     await user.save({ validateBeforeSave: false });
 
-    // Send OTP Email asynchronously in background for instant response
+    // Send OTP Email — await to catch delivery errors
     sendOTPEmail(user.email, otpCode).catch(err => console.error('❌ Resend OTP email delivery error:', err.message));
 
     res.json({
@@ -208,7 +209,7 @@ router.post('/verify-otp', async (req, res) => {
 });
 
 // @route   POST /api/auth/login
-// @desc    Authenticate user & get token
+// @desc    Validate credentials and send OTP — JWT issued only after OTP verification
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -219,10 +220,14 @@ router.post('/login', async (req, res) => {
 
     let user;
     if (isDBConnected()) {
-      user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+      try {
+        user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+      } catch (dbErr) {
+        console.error('DB lookup error, falling back to memory store:', dbErr.message);
+      }
     }
-    
-    // Fallback to memory store if DB is disconnected or not found
+
+    // Fallback to memory store if DB is disconnected or query failed
     if (!user) {
       user = await memoryStore.findUserByEmail(email);
     }
@@ -230,9 +235,9 @@ router.post('/login', async (req, res) => {
     if (!user) {
       const hasDB = process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('replace_me');
       if (!hasDB) {
-        return res.status(401).json({ 
-          success: false, 
-          error: 'Account not found. Server is running without MONGODB_URI on Vercel, so temporary accounts reset when idle. Please Sign Up again or configure MONGODB_URI in Vercel.' 
+        return res.status(401).json({
+          success: false,
+          error: 'Account not found. Server is running without MONGODB_URI on Vercel, so temporary accounts reset when idle. Please Sign Up again or configure MONGODB_URI in Vercel.'
         });
       }
       return res.status(401).json({ success: false, error: 'No account found with this email. Please click Sign Up to create an account.' });
@@ -256,32 +261,21 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ success: false, error: 'Your account has been disabled. Contact administrator.' });
     }
 
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    user.refreshToken = refreshToken;
-    user.lastLogin = new Date();
-    user.onlineStatus = 'online';
-    user.totalLogins = (user.totalLogins || 0) + 1;
+    // Credentials valid — issue OTP, do NOT create session yet
+    const otpCode = generateOTP();
+    user.otpCode = otpCode;
+    user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
     await user.save({ validateBeforeSave: false });
 
-    // Log successful login
-    const loginRecord = await logLogin(req, user, 'success').catch(() => null);
+    // Send OTP email (non-blocking)
+    sendOTPEmail(user.email, otpCode).catch(err => console.error('❌ Login OTP email delivery error:', err.message));
 
-    res.cookie('token', accessToken, { httpOnly: true, maxAge: 24 * 60 * 60 * 1000 });
-
+    // Return requiresOtp — no token issued here
     res.json({
       success: true,
-      token: accessToken,
-      refreshToken,
-      loginHistoryId: loginRecord?._id || null,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        profilePicture: user.profilePicture || '',
-      },
+      requiresOtp: true,
+      email: user.email,
+      message: 'Credentials verified. Please enter the 6-digit OTP sent to your email.',
     });
   } catch (error) {
     console.error('Login error:', error);

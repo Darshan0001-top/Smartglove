@@ -3373,6 +3373,7 @@
       const [medicines, setMedicines] = useState([]);
       const [patients, setPatients] = useState([defaultDemoPatient]);
       const [selectedPatient, setSelectedPatient] = useState("demo_patient");
+      const [manualPatientName, setManualPatientName] = useState("");
       const [loading, setLoading] = useState(false);
       const [adherenceData, setAdherenceData] = useState(null);
       const [successMsg, setSuccessMsg] = useState("");
@@ -3414,12 +3415,14 @@
             body: JSON.stringify({
               patientId: selectedPatient, ...form,
               frequency: `${form.timings.length} times daily`,
+              patientName: manualPatientName.trim() || undefined,
             }),
           });
           if (res.success) {
             setSuccessMsg(`✅ ${form.name} prescribed! ${res.schedulesCreated} dose schedules created.`);
             setTimeout(() => setSuccessMsg(""), 4000);
             setShowModal(false);
+            setManualPatientName("");
             setForm({ name: "", strength: "", dosage: "1 tablet", timings: ["morning"], foodInstruction: "after_food", startDate: new Date().toISOString().split("T")[0], endDate: "", instructions: "", timingHours: { morning: "08:00", afternoon: "14:00", night: "20:00" } });
             // Refresh medicines
             const updRes = await api.fetch(`/api/medicines/patient/${selectedPatient}`);
@@ -3530,6 +3533,10 @@
                   <button onClick={() => setShowModal(false)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#888" }}>✕</button>
                 </div>
                 <form onSubmit={handlePrescribe}>
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Patient Name</label>
+                    <input value={manualPatientName} onChange={e => setManualPatientName(e.target.value)} placeholder="Enter patient name (optional)" style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 13, fontFamily: "inherit", boxSizing: "border-box" }} />
+                  </div>
                   <div style={{ marginBottom: 12 }}>
                     <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Medicine Name *</label>
                     <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Paracetamol" required style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 13, fontFamily: "inherit", boxSizing: "border-box" }} />
@@ -3957,7 +3964,13 @@
             } else setError(res.error || 'Signup failed.');
           } else {
             const res = await api.fetch('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: form.email, password: form.password }) });
-            if (res.success) {
+            if (res.success && res.requiresOtp) {
+              // Login requires OTP verification — redirect to OTP screen
+              setOtpEmail(res.email);
+              setF('otp', '');
+              setMode('otp');
+              setSuccess(`📩 OTP sent to ${res.email}! Enter the 6-digit code to continue.`);
+            } else if (res.success && res.token) {
               api.setSession(res.token, res.user);
               if (res.refreshToken) api.setRefresh(res.refreshToken);
               onLogin({ ...res.user, selectedRole: form.role });
@@ -4092,7 +4105,7 @@
             {mode === 'otp' && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
                 <button onClick={handleResendOtp} disabled={loading} style={{ background: 'none', border: 'none', color: '#6366F1', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>🔄 Resend OTP</button>
-                <button onClick={() => setMode('signup')} style={{ background: 'none', border: 'none', color: '#888', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>← Back to Signup</button>
+                <button onClick={() => { setMode('login'); setError(''); setSuccess(''); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>← Back to Login</button>
               </div>
             )}
             {mode === 'login' && <div style={{ textAlign: 'center', marginTop: 14 }}><button onClick={() => { setMode('forgot'); setError(''); setSuccess(''); }} style={{ background: 'none', border: 'none', color: '#6366F1', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>Forgot password?</button></div>}

@@ -6,6 +6,11 @@ const medicineSchema = new mongoose.Schema({
     ref: 'User',
     required: true,
   },
+  patientName: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   doctor: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

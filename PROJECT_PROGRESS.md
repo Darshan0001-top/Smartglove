@@ -36,8 +36,14 @@
   - Guardian: `guardian@glove.com`
   - Sanitation: `sanitation@glove.com`
 
-### 3. Role-Based Dashboards & Real-time Alerts
-- **Roles:** `patient`, `guardian`, `doctor`, `nurse`, `sanitation`.
+### 3. Recent Fixes & Enhancements
+- **OTP Login Security:** Forced OTP verification before JWT issuance to prevent login bypass on failed/expired/delayed OTPs.
+- **Email Reliability:** Disabled transporter pooling for Vercel environments to prevent stale sockets and email delays.
+- **Admin Authentication:** Updated default admin account password to `577201` across MemoryStore and MongoDB.
+- **Doctor Dashboard:** Added manual patient name entry support in the Doctor Medicine Prescribe panel.
+
+### 4. Role-Based Dashboards & Real-time Alerts
+- **Roles:** `patient`, `guardian`, `doctor`, `nurse`, `sanitation`, `admin`.
 - **Socket.IO:** Real-time gesture routing (`PAIN`, `WATER`, `FOOD`, `MEDICINE`, `WASHROOM`, `CLEAN BED`, `HELLO`, `I AM FINE`).
 - **Endpoints Verified:** Signup, Login, OTP Verification, Gesture Trigger, Alert Fetching by Role.
 

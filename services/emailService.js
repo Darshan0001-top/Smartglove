@@ -11,18 +11,34 @@ const getTransporter = () => {
     return null;
   }
 
+  const isVercel = Boolean(process.env.VERCEL);
+
+  // On Vercel (serverless), never cache the transporter — stale sockets cause delays
+  if (isVercel) {
+    return nodemailer.createTransport({
+      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      pool: false,
+      auth: { user, pass },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+    });
+  }
+
   if (!cachedTransporter) {
-    const isVercel = Boolean(process.env.VERCEL);
     cachedTransporter = nodemailer.createTransport({
       service: 'gmail',
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
-      pool: !isVercel, // Disable connection pooling on serverless to avoid stale socket delays
+      pool: true,
       auth: { user, pass },
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-      socketTimeout: 6000,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     });
   }
   return cachedTransporter;
@@ -130,7 +146,7 @@ const sendResetPasswordEmail = async (recipientEmail, resetUrl) => {
 };
 
 const sendOTPEmail = async (recipientEmail, otpCode) => {
-  console.log(`\n🔑 [OTP CODE] Verification OTP for ${recipientEmail} is: ${otpCode}\n`);
+  // Do NOT log OTP in production — security risk
   const subject = `🔑 ${otpCode} is your Smart Glove Verification Code`;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background: #ffffff;">

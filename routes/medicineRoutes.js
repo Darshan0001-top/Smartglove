@@ -55,7 +55,7 @@ router.post('/', protect, async (req, res) => {
     const {
       patientId, name, strength, dosage, frequency,
       timings, timingHours, foodInstruction,
-      startDate, endDate, instructions, prescriptionId,
+      startDate, endDate, instructions, prescriptionId, patientName,
     } = req.body;
 
     if (!patientId || !name || !startDate || !endDate || !timings || timings.length === 0) {
@@ -64,6 +64,7 @@ router.post('/', protect, async (req, res) => {
 
     const medicine = await Medicine.create({
       patient: patientId,
+      patientName: patientName || '',
       doctor: req.user.id,
       prescription: prescriptionId || null,
       name,

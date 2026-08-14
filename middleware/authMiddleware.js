@@ -21,19 +21,29 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'glove_jwt_secret_key_2026');
-    
+
     if (mongoose.connection.readyState === 1) {
-      req.user = await User.findById(decoded.id);
+      try {
+        req.user = await User.findById(decoded.id);
+      } catch (dbErr) {
+        // DB error (e.g. transient connection issue) — fall back to memory store
+        console.error('Auth middleware DB error, falling back to memory store:', dbErr.message);
+        req.user = await memoryStore.findUserById(decoded.id);
+      }
     } else {
       req.user = await memoryStore.findUserById(decoded.id);
     }
 
     if (!req.user) {
-      return res.status(401).json({ success: false, error: 'User no longer exists' });
+      // Token is valid but user not found — session is stale, not a lookup error
+      return res.status(401).json({ success: false, error: 'Session expired. Please log in again.' });
     }
 
     next();
   } catch (err) {
+    if (err.name === 'TokenExpiredError') {
+      return res.status(401).json({ success: false, error: 'Session expired. Please log in again.' });
+    }
     return res.status(401).json({ success: false, error: 'Not authorized, token failed' });
   }
 };
