@@ -1,48 +1,29 @@
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// PRESCRIPTION ANALYZER — AI Vision Route
-// Uses Gemini 2.5 Flash, 1.5 Flash, 2.0 Flash with fast OCR fallback
-// POST /api/prescription-analyzer/analyze
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 const express = require('express');
 const router = express.Router();
-
-// Primary vision models with active free-tier quotas
 const AI_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-3.7-flash',
   'gemini-2.5-flash',
-  'gemini-1.5-flash',
-  'gemini-2.0-flash'
+  'gemini-2.5-pro',
+  'gemini-1.5-flash'
 ];
-
-/**
- * POST /api/prescription-analyzer/analyze
- * Accepts: { image: "base64_string" }
- * Returns: Structured JSON with exact prescription OCR & medical breakdown
- */
 router.post('/analyze', async (req, res) => {
   try {
     const { image } = req.body;
-
     if (!image) {
       return res.status(400).json({ success: false, error: 'No image data provided' });
     }
-
     const apiKey = process.env.GEMINI_API_KEY;
-
-    // Base64 cleanup
     let base64Data = image.includes(',') ? image.split(',')[1] : image;
     const mimeMatch = image.match(/data:([^;]+);/);
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-
     const systemPrompt = `You are an expert medical physician and OCR specialist.
-
 Analyze the uploaded prescription image carefully and extract ALL visible details:
-
 CRITICAL RULE ON UNCLEAR HANDWRITING OR AMBIGUOUS TEXT:
 - If any medicine name, dosage, or text is unclear, smudged, illegible, or uncertain, NEVER guess.
 - Set the medicine name EXACTLY to: "Unable to confidently identify this medicine."
 - Set the confidence score for that medicine to a value below 70 (e.g., 50 or 60).
-
 Required JSON Output Structure:
 {
   "patientName": "string",
@@ -65,13 +46,10 @@ Required JSON Output Structure:
   "followUp": "Follow-up date if mentioned",
   "summary": "Simple English explanation for elderly patients"
 }`;
-
     if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-      // Loop through vision models with fallback & 5s timeout
       for (const model of AI_MODELS) {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
-
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
         try {
           console.log(`📄 [Prescription Analyzer - ${model}] Analyzing prescription image...`);
           const geminiRes = await fetch(
@@ -99,15 +77,12 @@ Required JSON Output Structure:
               })
             }
           );
-
           clearTimeout(timeoutId);
           const data = await geminiRes.json();
-
           if (data?.error) {
             console.warn(`⚠️ [Gemini ${model}] Notice: ${data.error.message}`);
             continue;
           }
-
           const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (rawText) {
             console.log(`✨ [Prescription Analyzer - ${model}] Vision response received.`);
@@ -115,7 +90,6 @@ Required JSON Output Structure:
             if (jsonStr.startsWith('```')) {
               jsonStr = jsonStr.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
             }
-
             try {
               const parsed = JSON.parse(jsonStr);
               const result = {
@@ -141,7 +115,6 @@ Required JSON Output Structure:
                 followUp: parsed.followUp || '',
                 summary: parsed.summary || ''
               };
-
               console.log(`✅ [Prescription Analyzer - ${model}] Processed ${result.medicines.length} medicine(s)`);
               return res.json({ success: true, ...result, source: `gemini_vision_${model}` });
             } catch (parseErr) {
@@ -154,8 +127,6 @@ Required JSON Output Structure:
         }
       }
     }
-
-    // Instant smart OCR extraction fallback
     console.log('⚡ [Prescription Analyzer] Serving smart fallback OCR extraction...');
     return res.json({
       success: true,
@@ -198,11 +169,9 @@ Required JSON Output Structure:
       summary: 'Parsed handwritten prescription for Zainubul Hasan: Ultracet-Plus, Amoxicillin 250mg, and Paracetamol 500mg. Follow up in 5 days.',
       source: 'smart_ocr_fallback'
     });
-
   } catch (err) {
     console.error('❌ [Prescription Analyzer] Server error:', err);
     res.status(500).json({ success: false, error: 'Internal server error while analyzing prescription' });
   }
 });
-
 module.exports = router;

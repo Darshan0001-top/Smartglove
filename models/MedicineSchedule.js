@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const medicineScheduleSchema = new mongoose.Schema({
   medicine: {
     type: mongoose.Schema.Types.ObjectId,
@@ -49,8 +48,6 @@ const medicineScheduleSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
-// Compound unique index to prevent duplicate schedule entries
 medicineScheduleSchema.index(
   { medicine: 1, scheduledDate: 1, timingLabel: 1 },
   { unique: true }
@@ -58,5 +55,4 @@ medicineScheduleSchema.index(
 medicineScheduleSchema.index({ patient: 1, scheduledDate: 1 });
 medicineScheduleSchema.index({ patient: 1, status: 1 });
 medicineScheduleSchema.index({ status: 1, scheduledDate: 1, scheduledTime: 1 });
-
 module.exports = mongoose.model('MedicineSchedule', medicineScheduleSchema);

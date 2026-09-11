@@ -5,8 +5,6 @@ const path = require('path');
 const User = require('../models/User');
 const { protect } = require('../middleware/authMiddleware');
 const { logActivity } = require('../services/loggerService');
-
-// Storage for avatars
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, 'uploads/avatars/');
@@ -16,10 +14,9 @@ const storage = multer.diskStorage({
     cb(null, `avatar-${req.user.id}-${Date.now()}${ext}`);
   },
 });
-
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  limits: { fileSize: 5 * 1024 * 1024 }, 
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
@@ -28,13 +25,9 @@ const upload = multer({
     }
   },
 });
-
-// @route GET /api/users/me
 router.get('/me', protect, async (req, res) => {
   res.json({ success: true, user: req.user });
 });
-
-// @route PUT /api/users/me
 router.put('/me', protect, async (req, res) => {
   try {
     const { fullName, phone, role } = req.body;
@@ -43,7 +36,6 @@ router.put('/me', protect, async (req, res) => {
     if (role && ['patient', 'guardian', 'doctor', 'nurse', 'sanitation', 'admin'].includes(role)) {
       req.user.role = role;
     }
-
     await req.user.save({ validateBeforeSave: false });
     await logActivity(req, 'PROFILE_UPDATE', `Profile updated: ${req.user.fullName}`);
     res.json({ success: true, user: req.user });
@@ -51,8 +43,6 @@ router.put('/me', protect, async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-// @route PUT /api/users/role
 router.put('/role', protect, async (req, res) => {
   try {
     const { role } = req.body;
@@ -69,8 +59,6 @@ router.put('/role', protect, async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-// @route POST /api/users/avatar
 router.post('/avatar', protect, upload.single('avatar'), async (req, res) => {
   try {
     if (!req.file) {
@@ -79,14 +67,11 @@ router.post('/avatar', protect, upload.single('avatar'), async (req, res) => {
     const avatarUrl = `/uploads/avatars/${req.file.filename}`;
     req.user.profilePicture = avatarUrl;
     await req.user.save();
-
     res.json({ success: true, profilePicture: avatarUrl });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-// @route GET /api/users/role/:role
 router.get('/role/:role', protect, async (req, res) => {
   try {
     const users = await User.find({ role: req.params.role }).select('fullName email phone role profilePicture');
@@ -95,5 +80,4 @@ router.get('/role/:role', protect, async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
 module.exports = router;

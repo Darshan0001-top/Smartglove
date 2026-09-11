@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const patientSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -60,9 +59,7 @@ const patientSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 patientSchema.index({ doctor: 1 });
 patientSchema.index({ guardian: 1 });
 patientSchema.index({ nurses: 1 });
-
 module.exports = mongoose.model('Patient', patientSchema);

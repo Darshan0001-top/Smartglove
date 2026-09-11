@@ -2,25 +2,18 @@ const mongoose = require('mongoose');
 const ActivityLog = require('../models/ActivityLog');
 const LoginHistory = require('../models/LoginHistory');
 const memoryStore = require('./memoryStore');
-
 const isDBConnected = () => mongoose.connection.readyState === 1;
-
-// ── User-Agent Parser ──
 function parseUserAgent(ua) {
   ua = ua || '';
   let browser = 'Unknown';
   let os = 'Unknown';
   let device = 'Desktop';
-
-  // Browser detection
   if (ua.includes('Edg/') || ua.includes('Edge/')) browser = 'Edge';
   else if (ua.includes('OPR/') || ua.includes('Opera/')) browser = 'Opera';
   else if (ua.includes('Chrome/') && !ua.includes('Edg/')) browser = 'Chrome';
   else if (ua.includes('Firefox/')) browser = 'Firefox';
   else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Safari';
   else if (ua.includes('MSIE') || ua.includes('Trident/')) browser = 'IE';
-
-  // OS detection
   if (ua.includes('Windows NT 10')) os = 'Windows 10';
   else if (ua.includes('Windows NT 11') || (ua.includes('Windows NT 10') && ua.includes('Win64'))) os = 'Windows 11';
   else if (ua.includes('Windows')) os = 'Windows';
@@ -29,15 +22,10 @@ function parseUserAgent(ua) {
   else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
   else if (ua.includes('Linux')) os = 'Linux';
   else if (ua.includes('CrOS')) os = 'ChromeOS';
-
-  // Device detection
   if (ua.includes('Mobile') || ua.includes('Android') || ua.includes('iPhone')) device = 'Mobile';
   else if (ua.includes('iPad') || ua.includes('Tablet')) device = 'Tablet';
-
   return { browser, os, device };
 }
-
-// ── IP Address Extractor ──
 function getClientIP(req) {
   const forwarded = req.headers['x-forwarded-for'];
   if (forwarded) {
@@ -45,14 +33,11 @@ function getClientIP(req) {
   }
   return req.ip || req.connection?.remoteAddress || req.socket?.remoteAddress || '';
 }
-
-// ── Log Activity ──
 async function logActivity(req, action, details = '', status = 'success', user = null) {
   try {
     const u = user || req.user || {};
     const ua = parseUserAgent(req.headers['user-agent']);
     const now = new Date();
-
     const logData = {
       userId: u._id ? String(u._id) : '',
       userName: u.fullName || 'Unknown',
@@ -68,7 +53,6 @@ async function logActivity(req, action, details = '', status = 'success', user =
       status,
       details: typeof details === 'object' ? JSON.stringify(details) : details,
     };
-
     if (isDBConnected()) {
       await ActivityLog.create(logData);
     } else {
@@ -78,13 +62,10 @@ async function logActivity(req, action, details = '', status = 'success', user =
     console.error('[LoggerService] logActivity error:', err.message);
   }
 }
-
-// ── Log Login ──
 async function logLogin(req, user, status = 'success', reason = '') {
   try {
     const ua = parseUserAgent(req.headers['user-agent']);
     const now = new Date();
-
     const loginData = {
       userId: user._id ? String(user._id) : '',
       userName: user.fullName || 'Unknown',
@@ -95,36 +76,28 @@ async function logLogin(req, user, status = 'success', reason = '') {
       os: ua.os,
       device: ua.device,
       ipAddress: getClientIP(req),
-      location: 'India', // Can be enhanced with GeoIP later
+      location: 'India', 
       status,
       reason,
     };
-
     let loginRecord;
     if (isDBConnected()) {
       loginRecord = await LoginHistory.create(loginData);
     } else {
       loginRecord = await memoryStore.createLoginHistory(loginData);
     }
-
-    // Also log to activity logs
     await logActivity(req, status === 'success' ? 'LOGIN' : 'FAILED_LOGIN',
       status === 'success' ? `Login from ${ua.browser} on ${ua.os}` : reason,
       status, user);
-
     return loginRecord;
   } catch (err) {
     console.error('[LoggerService] logLogin error:', err.message);
     return null;
   }
 }
-
-// ── Log Logout ──
 async function logLogout(req, userId, loginHistoryId = null) {
   try {
     const user = req.user || {};
-
-    // Update login history record with logout time
     if (loginHistoryId) {
       if (isDBConnected()) {
         const record = await LoginHistory.findById(loginHistoryId);
@@ -137,7 +110,6 @@ async function logLogout(req, userId, loginHistoryId = null) {
         await memoryStore.updateLoginHistoryLogout(loginHistoryId);
       }
     } else {
-      // Find the most recent login without logout
       if (isDBConnected()) {
         const record = await LoginHistory.findOne({
           userId: String(userId),
@@ -150,13 +122,11 @@ async function logLogout(req, userId, loginHistoryId = null) {
         }
       }
     }
-
     await logActivity(req, 'LOGOUT', 'User logged out', 'success', user);
   } catch (err) {
     console.error('[LoggerService] logLogout error:', err.message);
   }
 }
-
 module.exports = {
   parseUserAgent,
   getClientIP,

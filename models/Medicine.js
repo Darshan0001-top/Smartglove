@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const medicineSchema = new mongoose.Schema({
   patient: {
     type: mongoose.Schema.Types.ObjectId,
@@ -84,10 +83,8 @@ const medicineSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 medicineSchema.index({ patient: 1, status: 1 });
 medicineSchema.index({ doctor: 1 });
 medicineSchema.index({ prescription: 1 });
 medicineSchema.index({ endDate: 1, status: 1 });
-
 module.exports = mongoose.model('Medicine', medicineSchema);

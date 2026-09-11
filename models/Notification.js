@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const notificationSchema = new mongoose.Schema({
   recipient: {
     type: mongoose.Schema.Types.ObjectId,
@@ -35,8 +34,6 @@ const notificationSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 notificationSchema.index({ recipient: 1, read: 1 });
 notificationSchema.index({ createdAt: -1 });
-
 module.exports = mongoose.model('Notification', notificationSchema);

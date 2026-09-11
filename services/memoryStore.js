@@ -1,5 +1,4 @@
 const bcrypt = require('bcryptjs');
-
 const users = [];
 const patients = [];
 const alerts = [];
@@ -8,14 +7,11 @@ const prescriptions = [];
 const appointments = [];
 const activityLogs = [];
 const loginHistories = [];
-
-// Seed default users for instant offline testing
 const seedDefaultData = async () => {
   if (users.length === 0) {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('Password123!', salt);
     const adminPasswordHash = await bcrypt.hash('577201', salt);
-
     const defaultUsers = [
       {
         _id: 'mem_user_patient_1',
@@ -102,9 +98,7 @@ const seedDefaultData = async () => {
         save: async function() { return this; }
       }
     ];
-
     users.push(...defaultUsers);
-
     patients.push({
       _id: 'mem_patient_1',
       userId: 'mem_user_patient_1',
@@ -114,9 +108,7 @@ const seedDefaultData = async () => {
     });
   }
 };
-
 seedDefaultData();
-
 const memoryStore = {
   users,
   patients,
@@ -126,12 +118,10 @@ const memoryStore = {
   appointments,
   activityLogs,
   loginHistories,
-
   async createUser(userData) {
     const salt = await bcrypt.genSalt(12);
     const passwordHash = await bcrypt.hash(userData.password, salt);
     const id = 'mem_user_' + Date.now() + Math.random().toString(36).substr(2, 4);
-
     const user = {
       _id: id,
       fullName: userData.fullName,
@@ -161,7 +151,6 @@ const memoryStore = {
     users.push(user);
     return user;
   },
-
   async findUserByEmail(email) {
     const user = users.find(u => u.email === email.toLowerCase());
     if (!user) return null;
@@ -179,7 +168,6 @@ const memoryStore = {
     }
     return user;
   },
-
   async findUserById(id) {
     const user = users.find(u => u._id === id || String(u._id) === String(id));
     if (!user) return null;
@@ -192,7 +180,6 @@ const memoryStore = {
     }
     return user;
   },
-
   async createAlert(data) {
     const alert = {
       _id: 'mem_alert_' + Date.now(),
@@ -212,11 +199,9 @@ const memoryStore = {
     alerts.unshift(alert);
     return alert;
   },
-
   async getAlertsByRole(role) {
-    return alerts.filter(a => a.routes.includes(role));
+    return alerts.filter(a => a.routes.includes(role) && !a.attendedAt);
   },
-
   async attendAlert(alertId, userId) {
     const alert = alerts.find(a => a._id === alertId);
     if (alert) {
@@ -226,7 +211,6 @@ const memoryStore = {
     }
     return alert;
   },
-
   async createActivityLog(data) {
     const now = new Date();
     const log = {
@@ -249,7 +233,6 @@ const memoryStore = {
     activityLogs.unshift(log);
     return log;
   },
-
   async getActivityLogs(query = {}) {
     let logs = [...activityLogs];
     if (query.action) logs = logs.filter(l => l.action === query.action);
@@ -263,7 +246,6 @@ const memoryStore = {
     if (query.endDate) logs = logs.filter(l => l.date <= query.endDate);
     return logs;
   },
-
   async createLoginHistory(data) {
     const now = new Date();
     const record = {
@@ -287,7 +269,6 @@ const memoryStore = {
     loginHistories.unshift(record);
     return record;
   },
-
   async getLoginHistories(query = {}) {
     let records = [...loginHistories];
     if (query.userId) records = records.filter(r => r.userId === query.userId);
@@ -295,15 +276,37 @@ const memoryStore = {
     if (query.status) records = records.filter(r => r.status === query.status);
     return records;
   },
-
-  async updateLoginHistoryLogout(loginHistoryId) {
-    const record = loginHistories.find(r => r._id === loginHistoryId);
-    if (record) {
-      record.logoutTime = new Date();
-      record.sessionDuration = Math.floor((record.logoutTime - new Date(record.loginTime)) / 1000);
+  async deleteActivityLogs(ids = [], all = false) {
+    if (all) {
+      const count = activityLogs.length;
+      activityLogs.length = 0;
+      return count;
     }
-    return record;
+    const idSet = new Set(ids.map(String));
+    let deleted = 0;
+    for (let i = activityLogs.length - 1; i >= 0; i--) {
+      if (idSet.has(String(activityLogs[i]._id))) {
+        activityLogs.splice(i, 1);
+        deleted++;
+      }
+    }
+    return deleted;
+  },
+  async deleteLoginHistories(ids = [], all = false) {
+    if (all) {
+      const count = loginHistories.length;
+      loginHistories.length = 0;
+      return count;
+    }
+    const idSet = new Set(ids.map(String));
+    let deleted = 0;
+    for (let i = loginHistories.length - 1; i >= 0; i--) {
+      if (idSet.has(String(loginHistories[i]._id))) {
+        loginHistories.splice(i, 1);
+        deleted++;
+      }
+    }
+    return deleted;
   }
 };
-
 module.exports = memoryStore;

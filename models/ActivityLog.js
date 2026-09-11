@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const activityLogSchema = new mongoose.Schema({
   userId: {
     type: String,
@@ -63,10 +62,8 @@ const activityLogSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 activityLogSchema.index({ createdAt: -1 });
 activityLogSchema.index({ action: 1 });
 activityLogSchema.index({ userId: 1 });
 activityLogSchema.index({ email: 1 });
-
 module.exports = mongoose.model('ActivityLog', activityLogSchema);

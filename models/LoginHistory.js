@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const loginHistorySchema = new mongoose.Schema({
   userId: {
     type: String,
@@ -61,10 +60,8 @@ const loginHistorySchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 loginHistorySchema.index({ createdAt: -1 });
 loginHistorySchema.index({ userId: 1 });
 loginHistorySchema.index({ email: 1 });
 loginHistorySchema.index({ status: 1 });
-
 module.exports = mongoose.model('LoginHistory', loginHistorySchema);

@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-
 const alertSchema = new mongoose.Schema({
   gesture: {
     type: String,
@@ -51,10 +50,8 @@ const alertSchema = new mongoose.Schema({
 }, {
   timestamps: true,
 });
-
 alertSchema.index({ patient: 1 });
 alertSchema.index({ priority: 1 });
 alertSchema.index({ routes: 1 });
 alertSchema.index({ createdAt: -1 });
-
 module.exports = mongoose.model('Alert', alertSchema);

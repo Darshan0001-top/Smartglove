@@ -4,19 +4,14 @@ const User = require('../models/User');
 const Patient = require('../models/Patient');
 const { sendAlertEmailBCC } = require('./emailService');
 const memoryStore = require('./memoryStore');
-
 const processAndBroadcastAlert = async (io, alert) => {
   try {
     let targetUserIds = [];
     let targetEmails = [];
-
     const isConnected = mongoose.connection.readyState === 1;
-
-    // If alert has a patient ID, find their assigned doctor, guardian, and nurses
     if (alert.patient && isConnected) {
       const patientDoc = await Patient.findOne({ userId: alert.patient })
         .populate('doctor guardian nurses');
-
       if (patientDoc) {
         if (alert.routes.includes('doctor') && patientDoc.doctor) {
           targetUserIds.push(patientDoc.doctor._id);
@@ -34,8 +29,6 @@ const processAndBroadcastAlert = async (io, alert) => {
         }
       }
     }
-
-    // Fallback: If no assigned users found, find all users with the matching roles
     if (targetUserIds.length === 0) {
       if (isConnected) {
         const staffUsers = await User.find({ role: { $in: alert.routes } });
@@ -51,26 +44,18 @@ const processAndBroadcastAlert = async (io, alert) => {
         });
       }
     }
-
-    // Always include admin/configured Gmail user so alerts deliver to real email
     if (process.env.GMAIL_USER) {
       targetEmails.push(process.env.GMAIL_USER);
     }
-
-    // Deduplicate emails and user IDs
     targetEmails = [...new Set(targetEmails.filter(e => e && !e.endsWith('@glove.com')))];
     if (process.env.GMAIL_USER && !targetEmails.includes(process.env.GMAIL_USER)) {
       targetEmails.push(process.env.GMAIL_USER);
     }
     const uniqueUserIds = [...new Set(targetUserIds.map(id => id.toString()))];
-
-    // 1. Socket.IO broadcast to room roles
     if (io) {
       alert.routes.forEach(roleRoom => {
         io.to(roleRoom).emit('newAlert', alert);
       });
-
-      // Also emit directly to specific user rooms if connected
       uniqueUserIds.forEach(userId => {
         io.to(`user:${userId}`).emit('newNotification', {
           id: alert._id || alert.id,
@@ -81,8 +66,6 @@ const processAndBroadcastAlert = async (io, alert) => {
         });
       });
     }
-
-    // 2. Save Notification records in MongoDB Atlas if connected
     if (isConnected && uniqueUserIds.length > 0) {
       const notificationsToSave = uniqueUserIds.map(userId => ({
         recipient: userId,
@@ -92,11 +75,8 @@ const processAndBroadcastAlert = async (io, alert) => {
         alert: alert._id || null,
         read: false,
       }));
-
       await Notification.insertMany(notificationsToSave);
     }
-
-    // 3. Send Email notifications via BCC for privacy (async in background)
     sendAlertEmailBCC(targetEmails, alert).then(res => {
       if (res.success) {
         if (res.skipped) {
@@ -112,12 +92,10 @@ const processAndBroadcastAlert = async (io, alert) => {
     }).catch(err => {
       console.error('Error in BCC email delivery:', err.message);
     });
-
     return { success: true, notifiedUsersCount: uniqueUserIds.length };
   } catch (error) {
     console.error('Error in processAndBroadcastAlert:', error.message);
     return { success: false, error: error.message };
   }
 };
-
 module.exports = { processAndBroadcastAlert };
